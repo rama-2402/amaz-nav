@@ -36,11 +36,12 @@ function baseUrl(request) {
 
 const server = http.createServer(async (request, response) => {
   try {
-    if (request.method === 'GET' && request.url === '/health') {
+    const requestUrl = new URL(request.url || '/', baseUrl(request))
+    if (request.method === 'GET' && requestUrl.pathname === '/health') {
       return json(response, 200, { ok: true })
     }
 
-    const match = request.url?.match(/^\/v1\/session\/([A-Za-z0-9]{6})\/(state|map\.png)$/)
+    const match = requestUrl.pathname.match(/^\/v1\/session\/([A-Za-z0-9]{6})\/(state|map\.png)$/)
     if (!match) return json(response, 404, { error: 'Not found' })
     const [, code, resource] = match
 
@@ -54,7 +55,8 @@ const server = http.createServer(async (request, response) => {
       if (!state) return json(response, 404, { error: 'Session not active' })
       return json(response, 200, {
         ...state,
-        mapUrl: `${baseUrl(request)}/v1/session/${code.toUpperCase()}/map.png?revision=${state.revision}`,
+        mapRevision: Math.floor(state.revision / 30),
+        mapUrl: `${baseUrl(request)}/v1/session/${code.toUpperCase()}/map.png?revision=${Math.floor(state.revision / 30)}`,
       })
     }
 

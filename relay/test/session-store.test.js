@@ -21,3 +21,9 @@ test('expires inactive pairing sessions', () => {
   now = 1101
   assert.equal(store.get('ABC123'), null)
 })
+
+test('accepts revision values used for thirty-second map refresh buckets', () => {
+  const store = new SessionStore()
+  store.put('MAP123', { ...state, revision: 61 })
+  assert.equal(Math.floor(store.get('MAP123').revision / 30), 2)
+})

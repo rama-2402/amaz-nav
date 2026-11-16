@@ -74,9 +74,9 @@ AppSideService(BaseSideService({
         })
         const payload = typeof response.body === 'string' ? JSON.parse(response.body) : response.body
         if (response.status >= 400) throw new Error(payload?.error || `Relay error ${response.status}`)
-        if (payload.mapUrl && payload.revision !== this.lastMapRevision) {
-          this.lastMapRevision = payload.revision
-          downloadAndSendMap(payload.mapUrl, payload.revision)
+        if (payload.mapUrl && payload.mapRevision !== this.lastMapRevision) {
+          this.lastMapRevision = payload.mapRevision
+          downloadAndSendMap(payload.mapUrl, payload.mapRevision)
         }
         return res(null, { state: payload, simulated: false })
       } catch (error) {
