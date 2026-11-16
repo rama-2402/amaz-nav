@@ -1,0 +1,45 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1098711,
+    "appName": "Bip Max Nav",
+    "appType": "app",
+    "version": { "code": 1, "name": "0.1.0" },
+    "vender": "Amazfit Nav",
+    "icon": "icon.png",
+    "description": "Glanceable Google Routes navigation for Amazfit Bip Max"
+  },
+  "permissions": ["device:os.geolocation", "device:os.ble"],
+  "runtime": {
+    "apiVersion": { "compatible": "3.0", "target": "3.0", "minVersion": "3.0" }
+  },
+  "targets": {
+    "bip-max": {
+      "module": {
+        "page": { "pages": ["page/index"] },
+        "app-side": { "path": "app-side/index" },
+        "setting": { "path": "setting/index" }
+      },
+      "platforms": [
+        { "name": "Amazfit Bip Max", "st": "s", "sr": "w432" }
+      ],
+      "designWidth": 432
+    },
+    "bip-6-validation": {
+      "module": {
+        "page": { "pages": ["page/index"] },
+        "app-side": { "path": "app-side/index" },
+        "setting": { "path": "setting/index" }
+      },
+      "platforms": [
+        { "name": "Build validation only", "deviceSource": 9765120 }
+      ],
+      "designWidth": 432
+    }
+  },
+  "defaultLanguage": "en-US",
+  "i18n": {
+    "en-US": { "appName": "Bip Max Nav" }
+  },
+  "debug": true
+}

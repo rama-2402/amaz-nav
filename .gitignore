@@ -1,0 +1,32 @@
+# Dependencies and generated packages
+node_modules/
+dist/
+watch-app/dist/
+
+# Android local state and credentials
+android-companion/.gradle/
+android-companion/.idea/
+android-companion/local.properties
+android-companion/secrets.properties
+**/build/
+*.jks
+*.keystore
+
+# Earlier root-level Zepp scaffold (canonical source is watch-app/)
+/app-side/
+/assets/
+/page/
+/setting/
+/shared/
+/app.js
+/app.json
+
+# Unrelated watchface work already present in this workspace
+work/
+outputs/*
+!outputs/bip-max-nav-prototype-preview.png
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+*.log

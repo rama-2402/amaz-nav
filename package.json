@@ -1,0 +1,19 @@
+{
+  "name": "amazfit-bip-max-nav",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/run-zeus.mjs build",
+    "preview": "node tools/run-zeus.mjs preview",
+    "test": "node --test test/*.test.js",
+    "assets": "node tools/generate-assets.mjs"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
+  },
+  "devDependencies": {
+    "@zeppos/zeus-cli": "1.7.10",
+    "sharp": "0.33.5"
+  }
+}
