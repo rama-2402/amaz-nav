@@ -21,7 +21,7 @@
         "setting": { "path": "setting/index" }
       },
       "platforms": [
-        { "name": "Amazfit Bip Max", "st": "s", "sr": "w432" }
+        { "name": "Amazfit Bip Max", "deviceSource": 11206915 }
       ],
       "designWidth": 432
     },
