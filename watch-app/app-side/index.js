@@ -40,9 +40,14 @@ function enqueueConvertedMap(path, revision) {
   })
 }
 
-function downloadAndSendMap(url, revision) {
+function downloadAndSendMap(url, revision, accessToken) {
   const output = `data://download/nav-map-${revision}.png`
-  const task = network.downloader.downloadFile({ url, timeout: 20000, filePath: output })
+  const task = network.downloader.downloadFile({
+    url,
+    timeout: 20000,
+    filePath: output,
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
   task.onSuccess = async (event) => {
     try {
       const converted = await image.convert({
@@ -65,18 +70,18 @@ AppSideService(BaseSideService({
   async onRequest(req, res) {
     if (req.method !== 'NAV_SYNC') return res('Unknown request')
     const config = getSettings()
-    if (config.relayUrl && config.sessionCode) {
+    if (config.relayUrl && config.sessionCode && config.accessToken) {
       try {
         const response = await fetch({
           url: `${config.relayUrl.replace(/\/$/, '')}/v1/session/${encodeURIComponent(config.sessionCode)}/state`,
           method: 'GET',
-          headers: { Accept: 'application/json' },
+          headers: { Accept: 'application/json', Authorization: `Bearer ${config.accessToken}` },
         })
         const payload = typeof response.body === 'string' ? JSON.parse(response.body) : response.body
         if (response.status >= 400) throw new Error(payload?.error || `Relay error ${response.status}`)
         if (payload.mapUrl && payload.mapRevision !== this.lastMapRevision) {
           this.lastMapRevision = payload.mapRevision
-          downloadAndSendMap(payload.mapUrl, payload.mapRevision)
+          downloadAndSendMap(payload.mapUrl, payload.mapRevision, config.accessToken)
         }
         return res(null, { state: payload, simulated: false })
       } catch (error) {

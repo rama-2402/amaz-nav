@@ -55,7 +55,7 @@ Page(BasePage({
       src: 'map-demo.png', auto_scale: true,
     })
     this.positionArrow = createWidget(widget.IMG, {
-      x: 188, y: MAP_TOP + 188, w: 56, h: 56,
+      x: 188, y: MAP_TOP + 142, w: 56, h: 56,
       src: 'position-arrow.png', center_x: 28, center_y: 28, angle: 0,
     })
     createWidget(widget.FILL_RECT, { x: 0, y: 422, w: SCREEN_WIDTH, h: 92, color: 0x101a24 })
@@ -71,7 +71,11 @@ Page(BasePage({
       color: 0x56e39f, align_h: align.RIGHT,
     })
     this.status = createWidget(widget.TEXT, {
-      x: 18, y: 475, w: 396, h: 24, text: 'Open companion app to begin', text_size: 17,
+      x: 18, y: 470, w: 396, h: 22, text: 'Open companion app to begin', text_size: 16,
+      color: 0x70879a, align_h: align.CENTER_H,
+    })
+    createWidget(widget.TEXT, {
+      x: 18, y: 494, w: 396, h: 16, text: 'Beta route—obey signs • Powered by Google ©2026', text_size: 11,
       color: 0x70879a, align_h: align.CENTER_H,
     })
     this.syncNow()

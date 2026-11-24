@@ -4,7 +4,7 @@
     "appId": 1098711,
     "appName": "Bip Max Nav",
     "appType": "app",
-    "version": { "code": 1, "name": "0.1.0" },
+    "version": { "code": 2, "name": "1.0.0" },
     "vender": "Amazfit Nav",
     "icon": "icon.png",
     "description": "Glanceable Google Routes navigation for Amazfit Bip Max"

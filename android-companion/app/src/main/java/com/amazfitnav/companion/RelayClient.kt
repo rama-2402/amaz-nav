@@ -4,7 +4,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-class RelayClient(private val relayBaseUrl: String, private val pairingCode: String) {
+class RelayClient(
+    private val relayBaseUrl: String,
+    private val pairingCode: String,
+    private val accessToken: String,
+) {
     fun publish(state: NavigationState) {
         val endpoint = URL(
             "${relayBaseUrl.trimEnd('/')}/v1/session/${pairingCode.uppercase()}/state"
@@ -22,15 +26,18 @@ class RelayClient(private val relayBaseUrl: String, private val pairingCode: Str
             .put("speedKph", state.speedKph)
             .put("latitude", state.latitude)
             .put("longitude", state.longitude)
+            .put("destinationPlaceId", state.destinationPlaceId)
+            .put("destinationName", state.destinationName)
             .put("routePolyline", state.routePolyline)
             .toString()
 
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 5_000
-            readTimeout = 5_000
+            readTimeout = 15_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $accessToken")
         }
         connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val status = connection.responseCode

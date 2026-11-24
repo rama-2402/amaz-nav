@@ -1,55 +1,109 @@
 # Bip Max Nav
 
-A personal Android + Zepp OS navigation prototype for the Amazfit Bip Max. The watch presents a 432×514 heading-up map, highlighted route, live direction arrow, turn banner, ETA, remaining distance and vibration alerts.
+A personal Android + Zepp OS navigation app for the Amazfit Bip Max. The watch shows a Google-rendered road map, highlighted route, live heading arrow, next maneuver, turn distance, ETA, remaining distance, speed, and vibration alerts.
 
-## Current feasibility milestone
+## What is implemented
 
-- Compiled Zepp OS watch UI with a replaceable map image and rotating position arrow
-- Bluetooth map receive pipeline using Zepp `TransferFile`
-- Zepp-side network download and watch-image conversion pipeline
+- Google Places Autocomplete destination search on Android
+- Precise fused GPS updates from a foreground location service while the phone is locked
+- Separate Google Routes modes for motorcycles (`TWO_WHEELER`) and bicycles (`BICYCLE`)
+- Automatic route and watch map refresh every 30 seconds
+- Google Static Maps rendering centered on the rider with the active route highlighted
+- Six-character phone/watch pairing session with 30-minute inactivity expiry
 - Motorcycle vibration thresholds at 500/200/50 m
 - Cycling vibration thresholds at 200/75/20 m
-- Android foreground synchronization service that continues with the phone locked
-- Six-character watch/phone pairing session
-- Local relay with input validation and automatic 30-minute session expiry
-- Simulated Tamil Nadu route for testing without Google credentials
+- Zepp phone-side image conversion and Bluetooth transfer to the Bip Max
+- Google attribution and the required beta-route safety warning
 
-This is not the consumer Google Maps app. Zepp OS cannot embed the Android Maps SDK, so the final version will display Google-rendered map imagery received from the companion, with the active route and position overlaid for the watch form factor. The current milestone uses a clearly labelled demo map until Google credentials are configured.
-
-## Run the relay
-
-1. Run `node relay/server.js`.
-2. Find the development computer's LAN IP address.
-3. Use `http://LAN-IP:8787` as the relay URL in Android and Zepp settings.
-4. Use the same six-character pairing code in both places.
-
-The Android emulator default `http://10.0.2.2:8787` reaches the development computer. A physical Realme phone needs its LAN address. Windows Firewall may request permission for Node.js to receive private-network connections.
-
-## Android companion
-
-Open `android-companion/` in Android Studio. The project targets Android API 36 and uses a foreground location service. Start the simulated route before enabling live Google services. Place private keys in `android-companion/secrets.properties`; never commit that file.
-
-```properties
-PLACES_API_KEY=replace_later
-NAVIGATION_API_KEY=replace_later
-```
-
-## Watch package
-
-The isolated watch project lives in `watch-app/`. Run `npm run assets`, `npm test`, then `npm run build -- --target "Amazfit Bip 6"` for compiler validation. The source retains a dedicated 432-pixel Bip Max target; the extra Bip 6 target exists only because the installed Zeus device registry predates the Bip Max. Physical installation on the Bip Max is the next checkpoint.
-
-## Security and publishing
-
-Do not place an unrestricted Google key in the watch package or relay responses. Android keys must be restricted to the application ID and signing certificate. The future map proxy will retain Google's required attribution in every rendered map.
-
-## Recommended next milestones
-
-1. Destination search on the phone using Places Autocomplete instead of raw coordinates.
-2. A backend proxy for key protection, quotas and abuse prevention.
-3. Route deviation detection and rerouting after sustained off-route distance.
-4. Vibration patterns and an always-on/background navigation strategy validated on physical Bip Max hardware.
-5. Localized instructions, arrival state, pause/resume and battery tests.
+The consumer Google Maps Android app cannot run inside Zepp OS. This project displays an official Google Static Maps image and Google Routes guidance through a companion phone app and a small HTTPS relay.
 
 ## Architecture
 
-`android-companion/` owns the foreground navigation session and publishes compact state. `relay/` validates the paired session and serves the newest state/map. `app-side/` runs inside Zepp on the phone, polls the relay, converts downloaded maps and transfers them over Bluetooth. `page/` renders the map and navigation overlay on the watch. Pure navigation rules live in `shared/` and are covered by Node tests.
+1. The Android companion uses Google Places to choose a destination and sends precise live GPS data to the relay.
+2. The relay keeps the Google web-service keys private, computes the Google route, and exposes compact watch state plus a proxied Google Static Map.
+3. The Zepp app-side service polls the relay, converts each map for the watch, and transfers it over Bluetooth.
+4. The Bip Max renders the route map and rotates its local arrow from the phone's GPS bearing.
+
+## 1. Google Cloud setup
+
+Create a billing-enabled Google Cloud project, then enable:
+
+- Places API (New)
+- Routes API
+- Maps Static API
+
+Create three restricted API keys:
+
+1. **Android Places key**: application restriction = Android apps; API restriction = Places API (New). Add package `com.amazfitnav.companion` and the SHA-1 of the certificate used to sign the app.
+2. **Relay Routes key**: application restriction appropriate for your hosting environment; API restriction = Routes API only.
+3. **Relay Static Maps key**: application restriction appropriate for your hosting environment; API restriction = Maps Static API only.
+
+Never add either relay key to Android, Zepp settings, or Git.
+
+## 2. Deploy the relay
+
+`relay/` contains a production Dockerfile and listens on the `PORT` environment variable. Deploy it to an HTTPS service such as Cloud Run. Configure these server-side environment variables or secrets:
+
+```text
+GOOGLE_ROUTES_API_KEY=...
+GOOGLE_MAPS_STATIC_API_KEY=...
+RELAY_ACCESS_TOKEN=...
+```
+
+Generate `RELAY_ACCESS_TOKEN` as a random value of at least 32 characters. It prevents strangers from using your public relay and consuming your Maps quota. Keep it private, and set Google Cloud budget alerts and API quotas as an additional safeguard.
+
+For a quick local check in PowerShell:
+
+```powershell
+$env:GOOGLE_ROUTES_API_KEY = "your-routes-key"
+$env:GOOGLE_MAPS_STATIC_API_KEY = "your-static-maps-key"
+$env:RELAY_ACCESS_TOKEN = "your-long-random-relay-token"
+node relay/server.js
+```
+
+Open `http://localhost:8787/health`. A ready relay reports all three configuration flags as `true`. For real rides, use the public HTTPS Cloud Run URL rather than a laptop LAN address.
+
+## 3. Configure and install Android
+
+Create `android-companion/secrets.properties`:
+
+```properties
+PLACES_API_KEY=your-android-places-key
+```
+
+Open `android-companion/` in Android Studio, let Gradle sync, connect the Realme P3 Ultra by USB, and run the `app` configuration. Grant **precise location** and notification permission. The service is user-started while the activity is visible, so it can continue navigation after the screen is locked without requesting all-the-time background location.
+
+On the Realme phone, also set **Settings → Apps → Bip Max Nav → Battery usage → Allow background activity / Unrestricted**. Realme's battery manager can otherwise stop the foreground navigation service.
+
+## 4. Configure the watch
+
+Build/install the Bip Max Zepp package as during hardware testing. In Zepp app settings for Bip Max Nav:
+
+- Relay URL: the public HTTPS relay URL, with no trailing slash
+- Pairing code: the same six-character code shown by the Android app
+- Relay access token: the same long `RELAY_ACCESS_TOKEN` configured on the relay and entered in Android
+- Travel mode: this setting only controls simulation fallback; the live route mode comes from Android
+
+Keep the Zepp app allowed to run in the background and exempt it from Realme battery optimization so map transfers continue with the phone locked.
+
+## 5. Start a ride
+
+1. Open Bip Max Nav on Android.
+2. Search and select the destination.
+3. Select Motorcycle or Cycling.
+4. Enter the relay URL and access token, then confirm the pairing code.
+5. Tap **Start navigation** while the app is visible.
+6. Open Bip Max Nav on the watch and wait for `ONLINE` and the first map transfer.
+7. Lock the phone and verify that the Android navigation notification remains visible.
+
+Motorcycle and bicycle routes are beta and may omit restrictions or suitable paths. Obey road signs and local law; do not interact with the watch while the vehicle is moving.
+
+## Development checks
+
+```powershell
+npm test
+npm --prefix relay test
+npm run build
+```
+
+The Android project requires Android Studio with SDK 36; use Android Studio's bundled JDK. The source targets Java 17 bytecode. Private credentials, Android build outputs, and Zepp build outputs are ignored by Git.

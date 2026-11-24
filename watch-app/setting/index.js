@@ -3,10 +3,10 @@ AppSettingsPage({
     const key = 'nav.settings'
     let saved = {}
     try { saved = JSON.parse(props.settingsStorage.getItem(key) || '{}') } catch (_) {}
-    const save = (field, value) => props.settingsStorage.setItem(
-      key,
-      JSON.stringify({ ...saved, [field]: value }),
-    )
+    const save = (field, value) => {
+      saved = { ...saved, [field]: value }
+      props.settingsStorage.setItem(key, JSON.stringify(saved))
+    }
     return Section({
       title: 'Bip Max Nav',
       description: 'Leave relay fields blank to use the built-in simulated route.',
@@ -31,6 +31,12 @@ AppSettingsPage({
         placeholder: 'Six-character code',
         value: saved.sessionCode || '',
         onChange: (value) => save('sessionCode', value.trim().toUpperCase()),
+      }),
+      TextInput({
+        label: 'Relay access token',
+        placeholder: 'Long private token',
+        value: saved.accessToken || '',
+        onChange: (value) => save('accessToken', value.trim()),
       }),
       Text({ paragraph: true }, [
         'Prototype alert distances: motorcycle 500/200/50 m; cycling 200/75/20 m. Keep the Zepp app allowed to run in the background.',

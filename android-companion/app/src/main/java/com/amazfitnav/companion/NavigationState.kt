@@ -13,5 +13,7 @@ data class NavigationState(
     val speedKph: Double,
     val latitude: Double,
     val longitude: Double,
+    val destinationPlaceId: String,
+    val destinationName: String,
     val routePolyline: String = "",
 )

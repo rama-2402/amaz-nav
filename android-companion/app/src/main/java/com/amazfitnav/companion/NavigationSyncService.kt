@@ -1,27 +1,45 @@
 package com.amazfitnav.companion
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
 import android.os.IBinder
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
-import kotlin.math.max
 
 class NavigationSyncService : Service() {
+    private lateinit var locationClient: FusedLocationProviderClient
     private val running = AtomicBoolean(false)
-    private var worker: Thread? = null
+    private val publishing = AtomicBoolean(false)
+    private val publisher = Executors.newSingleThreadExecutor()
+    private var relay: RelayClient? = null
+    private var mode = "MOTORCYCLE"
+    private var destinationPlaceId = ""
+    private var destinationName = "Destination"
+
+    private val locationCallback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            result.lastLocation?.let(::publishLocation)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Active navigation",
-            NotificationManager.IMPORTANCE_LOW,
-        )
+        locationClient = LocationServices.getFusedLocationProviderClient(this)
+        val channel = NotificationChannel(CHANNEL_ID, "Active navigation", NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
@@ -30,52 +48,57 @@ class NavigationSyncService : Service() {
             stopNavigation()
             return START_NOT_STICKY
         }
-
-        val relayUrl = intent?.getStringExtra(EXTRA_RELAY_URL) ?: BuildConfig.DEFAULT_RELAY_URL
         val pairingCode = intent?.getStringExtra(EXTRA_PAIRING_CODE) ?: return START_NOT_STICKY
-        val mode = intent.getStringExtra(EXTRA_MODE) ?: "MOTORCYCLE"
-        val destination = intent.getStringExtra(EXTRA_DESTINATION) ?: "Destination"
+        val accessToken = intent.getStringExtra(EXTRA_ACCESS_TOKEN) ?: return START_NOT_STICKY
+        relay = RelayClient(intent.getStringExtra(EXTRA_RELAY_URL) ?: BuildConfig.DEFAULT_RELAY_URL, pairingCode, accessToken)
+        mode = intent.getStringExtra(EXTRA_MODE) ?: "MOTORCYCLE"
+        destinationPlaceId = intent.getStringExtra(EXTRA_DESTINATION_PLACE_ID) ?: return START_NOT_STICKY
+        destinationName = intent.getStringExtra(EXTRA_DESTINATION_NAME) ?: "Destination"
 
-        startForeground(NOTIFICATION_ID, notification("Connecting to watch…"))
-        if (running.compareAndSet(false, true)) {
-            worker = thread(name = "navigation-sync") {
-                simulate(relayUrl, pairingCode, mode, destination)
-            }
-        }
+        startForeground(NOTIFICATION_ID, notification("Waiting for precise GPS…"))
+        if (running.compareAndSet(false, true)) requestLocations()
         return START_STICKY
     }
 
-    private fun simulate(relayUrl: String, pairingCode: String, mode: String, destination: String) {
-        val relay = RelayClient(relayUrl, pairingCode)
-        var revision = 0L
-        while (running.get()) {
-            val cycle = (revision % 90).toInt()
-            val distanceToTurn = max(12.0, 500.0 - cycle * 6.0)
-            val state = NavigationState(
-                revision = revision,
-                stepId = (revision / 90).toInt(),
-                mode = mode,
-                instruction = if (cycle < 70) "Turn right towards $destination" else "Continue straight",
-                maneuver = if (cycle < 70) "TURN_RIGHT" else "STRAIGHT",
-                distanceToTurnMeters = distanceToTurn,
-                remainingDistanceMeters = max(1200.0, 8400.0 - revision * 15.0),
-                remainingSeconds = max(240.0, 900.0 - revision),
-                headingDegrees = (revision * 3.0) % 360,
-                speedKph = if (mode == "BICYCLE") 22.0 else 46.0,
-                latitude = 12.9237,
-                longitude = 80.1275,
-            )
+    private fun requestLocations() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            updateNotification("Precise location permission missing")
+            stopNavigation()
+            return
+        }
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3_000L)
+            .setMinUpdateIntervalMillis(1_500L)
+            .setMinUpdateDistanceMeters(3f)
+            .build()
+        locationClient.requestLocationUpdates(request, locationCallback, mainLooper)
+    }
+
+    private fun publishLocation(location: Location) {
+        if (!running.get() || !publishing.compareAndSet(false, true)) return
+        val state = NavigationState(
+            revision = System.currentTimeMillis() / 1000,
+            stepId = 0,
+            mode = mode,
+            instruction = "Calculating route…",
+            maneuver = "STRAIGHT",
+            distanceToTurnMeters = 0.0,
+            remainingDistanceMeters = 0.0,
+            remainingSeconds = 0.0,
+            headingDegrees = if (location.hasBearing()) location.bearing.toDouble() else 0.0,
+            speedKph = if (location.hasSpeed()) location.speed * 3.6 else 0.0,
+            latitude = location.latitude,
+            longitude = location.longitude,
+            destinationPlaceId = destinationPlaceId,
+            destinationName = destinationName,
+        )
+        publisher.execute {
             try {
-                relay.publish(state)
-                updateNotification("${state.instruction} • ${distanceToTurn.toInt()} m")
-            } catch (error: Exception) {
+                relay?.publish(state)
+                updateNotification("Navigating to $destinationName • watch synced")
+            } catch (_: Exception) {
                 updateNotification("Relay unavailable • retrying")
-            }
-            revision += 3
-            try {
-                Thread.sleep(3_000)
-            } catch (_: InterruptedException) {
-                break
+            } finally {
+                publishing.set(false)
             }
         }
     }
@@ -85,24 +108,8 @@ class NavigationSyncService : Service() {
         .setContentTitle("Bip Max Nav")
         .setContentText(text)
         .setOngoing(true)
-        .setContentIntent(
-            PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        )
-        .addAction(
-            android.R.drawable.ic_media_pause,
-            "Stop",
-            PendingIntent.getService(
-                this,
-                1,
-                Intent(this, NavigationSyncService::class.java).setAction(ACTION_STOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        )
+        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        .addAction(android.R.drawable.ic_media_pause, "Stop", PendingIntent.getService(this, 1, Intent(this, NavigationSyncService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .build()
 
     private fun updateNotification(text: String) {
@@ -110,14 +117,14 @@ class NavigationSyncService : Service() {
     }
 
     private fun stopNavigation() {
-        running.set(false)
-        worker?.interrupt()
+        if (running.compareAndSet(true, false)) locationClient.removeLocationUpdates(locationCallback)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
         stopNavigation()
+        publisher.shutdownNow()
         super.onDestroy()
     }
 
@@ -127,8 +134,10 @@ class NavigationSyncService : Service() {
         const val ACTION_STOP = "com.amazfitnav.companion.STOP"
         const val EXTRA_RELAY_URL = "relay_url"
         const val EXTRA_PAIRING_CODE = "pairing_code"
+        const val EXTRA_ACCESS_TOKEN = "access_token"
         const val EXTRA_MODE = "mode"
-        const val EXTRA_DESTINATION = "destination"
+        const val EXTRA_DESTINATION_PLACE_ID = "destination_place_id"
+        const val EXTRA_DESTINATION_NAME = "destination_name"
         private const val CHANNEL_ID = "navigation"
         private const val NOTIFICATION_ID = 1001
     }

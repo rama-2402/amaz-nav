@@ -55,6 +55,9 @@ export function validateNavigationState(input) {
     speedKph: Math.max(0, input.speedKph),
     latitude: input.latitude,
     longitude: input.longitude,
+    destinationPlaceId: String(input.destinationPlaceId || '').slice(0, 256),
+    destinationName: String(input.destinationName || 'Destination').slice(0, 120),
     routePolyline: typeof input.routePolyline === 'string' ? input.routePolyline : '',
+    routeProvider: input.routeProvider === 'Google' ? 'Google' : '',
   }
 }
