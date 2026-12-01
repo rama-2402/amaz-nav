@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun initializePlaces() {
         val key = BuildConfig.PLACES_API_KEY.trim()
-        if (key.isNotEmpty() && !Places.isInitialized()) {
+        if (key.isNotEmpty() && key != "DEFAULT_API_KEY" && !Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
         }
     }
@@ -167,7 +167,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openPlaceSearch() {
-        if (BuildConfig.PLACES_API_KEY.isBlank()) {
+        if (BuildConfig.PLACES_API_KEY.isBlank() || BuildConfig.PLACES_API_KEY == "DEFAULT_API_KEY") {
             Toast.makeText(this, "Add PLACES_API_KEY to secrets.properties first", Toast.LENGTH_LONG).show()
             return
         }

@@ -17,20 +17,20 @@ const mapSvg = `
   <path d="M-30 268 C58 228 142 272 215 241 S345 186 462 218" fill="none" stroke="#b8d8e5" stroke-width="28"/>
   <g fill="none" stroke="#ffffff" stroke-linecap="round">
     <path d="M-20 112 C82 91 137 138 238 113 S350 72 460 92" stroke-width="25"/>
-    <path d="M74 -20 C89 55 121 102 139 164 S176 268 189 365" stroke-width="31"/>
+    <path d="M180 -20 C190 55 205 102 210 164 S216 268 220 365" stroke-width="31"/>
     <path d="M284 -15 C271 62 291 120 320 174 S353 278 366 360" stroke-width="23"/>
     <path d="M-25 300 C62 276 104 283 179 298 S316 319 457 280" stroke-width="19"/>
   </g>
   <g fill="none" stroke="#bdc7c5" stroke-linecap="round">
     <path d="M-20 112 C82 91 137 138 238 113 S350 72 460 92" stroke-width="3"/>
-    <path d="M74 -20 C89 55 121 102 139 164 S176 268 189 365" stroke-width="4"/>
+    <path d="M180 -20 C190 55 205 102 210 164 S216 268 220 365" stroke-width="4"/>
     <path d="M284 -15 C271 62 291 120 320 174 S353 278 366 360" stroke-width="3"/>
   </g>
-  <path d="M165 353 C163 304 153 256 146 213 C138 167 128 133 115 102 C103 71 99 37 94 -12"
+  <path d="M220 353 C218 304 217 256 216 213 C215 167 210 133 201 102 C192 71 186 37 180 -12"
         fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round"/>
-  <path d="M165 353 C163 304 153 256 146 213 C138 167 128 133 115 102 C103 71 99 37 94 -12"
+  <path d="M220 353 C218 304 217 256 216 213 C215 167 210 133 201 102 C192 71 186 37 180 -12"
         fill="none" stroke="#1687ff" stroke-width="9" stroke-linecap="round"/>
-  <circle cx="149" cy="228" r="7" fill="#1687ff" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="216" cy="170" r="7" fill="#1687ff" stroke="#ffffff" stroke-width="3"/>
   <g font-family="Arial, sans-serif" fill="#60716d">
     <text x="210" y="104" font-size="15">GST Road</text>
     <text x="294" y="300" font-size="14">Tambaram</text>

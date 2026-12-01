@@ -25,6 +25,9 @@ android-companion/secrets.properties
 work/
 outputs/*
 !outputs/bip-max-nav-prototype-preview.png
+!outputs/bip-max-nav-live-demo.png
+!outputs/android-mobile-demo.png
+!outputs/amazfit-nav-app-demo.png
 
 # Editor and OS files
 .DS_Store
