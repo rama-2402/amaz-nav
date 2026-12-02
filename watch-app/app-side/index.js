@@ -1,33 +1,12 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
 
 const SETTINGS_KEY = 'nav.settings'
-const SIMULATION_START = Date.now()
 
 function getSettings() {
   try {
     return JSON.parse(settings.settingsStorage.getItem(SETTINGS_KEY) || '{}')
   } catch (_) {
     return {}
-  }
-}
-
-function simulatedState() {
-  const elapsed = Math.floor((Date.now() - SIMULATION_START) / 1000)
-  const segment = elapsed % 90
-  const config = getSettings()
-  return {
-    revision: elapsed,
-    stepId: Math.floor(elapsed / 90),
-    mode: config.mode || 'MOTORCYCLE',
-    instruction: segment < 70 ? 'Turn right onto GST Road' : 'Continue straight',
-    maneuver: segment < 70 ? 'TURN_RIGHT' : 'STRAIGHT',
-    distanceToTurnMeters: Math.max(12, 500 - segment * 6),
-    remainingDistanceMeters: Math.max(1200, 8400 - elapsed * 15),
-    remainingSeconds: Math.max(240, 900 - elapsed),
-    headingDegrees: (elapsed * 3) % 360,
-    speedKph: config.mode === 'BICYCLE' ? 22 : 46,
-    latitude: 12.9237,
-    longitude: 80.1275,
   }
 }
 
@@ -70,7 +49,14 @@ AppSideService(BaseSideService({
   async onRequest(req, res) {
     if (req.method !== 'NAV_SYNC') return res('Unknown request')
     const config = getSettings()
-    if (config.relayUrl && config.sessionCode && config.accessToken) {
+    if (!config.relayUrl || !config.sessionCode || !config.accessToken) {
+      return res(null, { error: 'Set relay URL, pairing code and token in Zepp' })
+    }
+    const sessionKey = `${config.relayUrl}:${config.sessionCode}`
+    if (sessionKey !== this.sessionKey) {
+      this.sessionKey = sessionKey
+      this.lastMapRevision = -1
+    }
       try {
         const response = await fetch({
           url: `${config.relayUrl.replace(/\/$/, '')}/v1/session/${encodeURIComponent(config.sessionCode)}/state`,
@@ -79,15 +65,14 @@ AppSideService(BaseSideService({
         })
         const payload = typeof response.body === 'string' ? JSON.parse(response.body) : response.body
         if (response.status >= 400) throw new Error(payload?.error || `Relay error ${response.status}`)
+        if (payload.active === false) return res(null, { ended: true })
         if (payload.mapUrl && payload.mapRevision !== this.lastMapRevision) {
           this.lastMapRevision = payload.mapRevision
           downloadAndSendMap(payload.mapUrl, payload.mapRevision, config.accessToken)
         }
-        return res(null, { state: payload, simulated: false })
+        return res(null, { state: payload })
       } catch (error) {
         return res(null, { error: error.message || String(error) })
       }
-    }
-    return res(null, { state: simulatedState(), simulated: true })
   },
 }))

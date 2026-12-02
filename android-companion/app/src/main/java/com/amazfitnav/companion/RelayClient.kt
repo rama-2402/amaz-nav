@@ -9,6 +9,17 @@ class RelayClient(
     private val pairingCode: String,
     private val accessToken: String,
 ) {
+    fun end() {
+        val endpoint = URL("${relayBaseUrl.trimEnd('/')}/v1/session/${pairingCode.uppercase()}/state")
+        val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            connectTimeout = 5_000
+            readTimeout = 5_000
+            setRequestProperty("Authorization", "Bearer $accessToken")
+        }
+        try { connection.responseCode } finally { connection.disconnect() }
+    }
+
     fun publish(state: NavigationState) {
         val endpoint = URL(
             "${relayBaseUrl.trimEnd('/')}/v1/session/${pairingCode.uppercase()}/state"

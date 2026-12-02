@@ -9,7 +9,7 @@ AppSettingsPage({
     }
     return Section({
       title: 'Bip Max Nav',
-      description: 'Leave relay fields blank to use the built-in simulated route.',
+      description: 'Enter the same live relay, pairing code and token as on Android.',
     }, [
       Select({
         label: 'Travel mode',

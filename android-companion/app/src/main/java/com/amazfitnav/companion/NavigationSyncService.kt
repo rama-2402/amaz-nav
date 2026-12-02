@@ -117,13 +117,20 @@ class NavigationSyncService : Service() {
     }
 
     private fun stopNavigation() {
-        if (running.compareAndSet(true, false)) locationClient.removeLocationUpdates(locationCallback)
+        if (!running.compareAndSet(true, false)) {
+            stopSelf()
+            return
+        }
+        locationClient.removeLocationUpdates(locationCallback)
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        publisher.execute {
+            try { relay?.end() } catch (_: Exception) { }
+            finally { stopSelf() }
+        }
     }
 
     override fun onDestroy() {
-        stopNavigation()
+        if (running.compareAndSet(true, false)) locationClient.removeLocationUpdates(locationCallback)
         publisher.shutdownNow()
         super.onDestroy()
     }

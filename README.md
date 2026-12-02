@@ -7,12 +7,13 @@ A personal Android + Zepp OS navigation app for the Amazfit Bip Max. The watch s
 - Google Places Autocomplete destination search on Android
 - Precise fused GPS updates from a foreground location service while the phone is locked
 - Separate Google Routes modes for motorcycles (`TWO_WHEELER`) and bicycles (`BICYCLE`)
-- Automatic route and watch map refresh every 30 seconds
+- Automatic route and watch map refresh every 30 seconds while live navigation is active
 - Google Static Maps rendering centered on the rider with the active route highlighted
 - Six-character phone/watch pairing session with 30-minute inactivity expiry
 - Motorcycle vibration thresholds at 500/200/50 m
 - Cycling vibration thresholds at 200/75/20 m
 - Zepp phone-side image conversion and Bluetooth transfer to the Bip Max
+- Watch waits for a live phone session and returns home after navigation is stopped on Android
 - Google attribution and the required beta-route safety warning
 
 The consumer Google Maps Android app cannot run inside Zepp OS. This project displays an official Google Static Maps image and Google Routes guidance through a companion phone app and a small HTTPS relay.
@@ -65,7 +66,7 @@ Open `http://localhost:8787/health`. A ready relay reports all three configurati
 
 ## 3. Configure and install Android
 
-Create `android-companion/secrets.properties`:
+The debug app also has a **Google Places key** field, so you can paste your Android-restricted Places key on the phone. For a key embedded at build time instead, create `android-companion/secrets.properties`:
 
 ```properties
 PLACES_API_KEY=your-android-places-key
@@ -95,6 +96,8 @@ Keep the Zepp app allowed to run in the background and exempt it from Realme bat
 5. Tap **Start navigation** while the app is visible.
 6. Open Bip Max Nav on the watch and wait for `ONLINE` and the first map transfer.
 7. Lock the phone and verify that the Android navigation notification remains visible.
+
+The watch no longer starts a simulated route when any relay setting is blank. Enter the same relay URL, pairing code, and access token in Zepp settings before opening the watch app. Tapping **Stop** on Android ends the relay session and returns the watch to its home screen on the next sync (normally within three seconds).
 
 Motorcycle and bicycle routes are beta and may omit restrictions or suitable paths. Obey road signs and local law; do not interact with the watch while the vehicle is moving.
 

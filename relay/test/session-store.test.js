@@ -27,3 +27,10 @@ test('accepts revision values used for thirty-second map refresh buckets', () =>
   store.put('MAP123', { ...state, revision: 61 })
   assert.equal(Math.floor(store.get('MAP123').revision / 30), 2)
 })
+
+test('stopped sessions tell the watch navigation ended', () => {
+  const store = new SessionStore()
+  store.put('STOP12', state)
+  store.end('STOP12')
+  assert.deepEqual(store.get('STOP12'), { active: false })
+})

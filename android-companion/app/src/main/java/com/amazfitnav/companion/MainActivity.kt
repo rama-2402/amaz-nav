@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var relayUrl: EditText
     private lateinit var pairingCode: EditText
     private lateinit var accessToken: EditText
+    private lateinit var placesKey: EditText
     private lateinit var destinationLabel: TextView
     private lateinit var mode: RadioGroup
     private var destinationPlaceId = ""
@@ -58,7 +59,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initializePlaces() {
-        val key = BuildConfig.PLACES_API_KEY.trim()
+        val key = getSharedPreferences("settings", MODE_PRIVATE)
+            .getString("places_key", BuildConfig.PLACES_API_KEY).orEmpty().trim()
         if (key.isNotEmpty() && key != "DEFAULT_API_KEY" && !Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(applicationContext, key)
         }
@@ -96,6 +98,14 @@ class MainActivity : AppCompatActivity() {
             textSize = 16f
             setTextColor(Color.rgb(86, 227, 159))
         })
+
+        root.addView(label("Google Places key"))
+        val savedPlacesKey = getSharedPreferences("settings", MODE_PRIVATE)
+            .getString("places_key", BuildConfig.PLACES_API_KEY).orEmpty()
+        placesKey = field("Paste your Android Places API key").apply {
+            setText(if (savedPlacesKey == "DEFAULT_API_KEY") "" else savedPlacesKey)
+        }
+        root.addView(placesKey, ViewGroup.LayoutParams.MATCH_PARENT, dp(54))
 
         root.addView(label("Destination"))
         destinationLabel = TextView(this).apply {
@@ -167,10 +177,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openPlaceSearch() {
-        if (BuildConfig.PLACES_API_KEY.isBlank() || BuildConfig.PLACES_API_KEY == "DEFAULT_API_KEY") {
-            Toast.makeText(this, "Add PLACES_API_KEY to secrets.properties first", Toast.LENGTH_LONG).show()
+        val key = placesKey.text.toString().trim()
+        if (key.isBlank()) {
+            Toast.makeText(this, "Enter your Google Places key first", Toast.LENGTH_LONG).show()
             return
         }
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putString("places_key", key).apply()
+        initializePlaces()
         autocompleteLauncher.launch(
             PlaceAutocomplete.IntentBuilder()
                 .setCountries(listOf("IN"))

@@ -1,5 +1,7 @@
 import { createWidget, widget, prop, align } from '@zos/ui'
 import TransferFile from '@zos/ble/TransferFile'
+import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
+import { home } from '@zos/router'
 import {
   Vibrator,
   VIBRATOR_SCENE_SHORT_MIDDLE,
@@ -52,11 +54,11 @@ Page(BasePage({
     })
     this.map = createWidget(widget.IMG, {
       x: 0, y: MAP_TOP, w: SCREEN_WIDTH, h: MAP_HEIGHT,
-      src: 'map-demo.png', auto_scale: true,
+      src: 'map-demo.png', auto_scale: true, auto_scale_obj_fit: true, alpha: 0,
     })
     this.positionArrow = createWidget(widget.IMG, {
       x: 188, y: MAP_TOP + 142, w: 56, h: 56,
-      src: 'position-arrow.png', center_x: 28, center_y: 28, angle: 0,
+      src: 'position-arrow.png', center_x: 28, center_y: 28, angle: 0, alpha: 0,
     })
     createWidget(widget.FILL_RECT, { x: 0, y: 422, w: SCREEN_WIDTH, h: 92, color: 0x101a24 })
     this.eta = createWidget(widget.TEXT, {
@@ -92,7 +94,15 @@ Page(BasePage({
           this.setConnection(false, payload?.error || 'Relay unavailable')
           return
         }
-        this.setConnection(true, payload.simulated ? 'SIMULATED ROUTE' : 'NAVIGATING')
+        if (payload.ended) {
+          home()
+          return
+        }
+        this.setConnection(true, 'NAVIGATING')
+        if (!this.state.screenKeptOn) {
+          setPageBrightTime({ brightTime: 86_400_000 })
+          this.state.screenKeptOn = true
+        }
         if (payload.state) this.renderNavigationState(payload.state)
       })
       .catch(() => {
@@ -107,7 +117,7 @@ Page(BasePage({
     this.maneuver.setProperty(prop.TEXT, maneuverSymbol(nav.maneuver))
     this.instruction.setProperty(prop.TEXT, nav.instruction || 'Continue')
     this.turnDistance.setProperty(prop.TEXT, formatDistance(nav.distanceToTurnMeters))
-    this.positionArrow.setProperty(prop.ANGLE, Math.round(nav.headingDegrees || 0))
+    this.positionArrow.setProperty(prop.MORE, { alpha: 255, angle: Math.round(nav.headingDegrees || 0) })
     this.eta.setProperty(prop.TEXT, `${Math.max(1, Math.ceil((nav.remainingSeconds || 0) / 60))} min`)
     this.remaining.setProperty(prop.TEXT, formatDistance(nav.remainingDistanceMeters))
     this.speed.setProperty(prop.TEXT, `${Math.round(nav.speedKph || 0)} km/h`)
@@ -141,6 +151,7 @@ Page(BasePage({
       const data = event.data || event.date || {}
       if (data.readyState === 'transferred') {
         this.map.setProperty(prop.SRC, file.filePath)
+        this.map.setProperty(prop.MORE, { alpha: 255 })
         this.status.setProperty(prop.TEXT, 'Map updated')
       } else if (data.readyState === 'error') {
         this.status.setProperty(prop.TEXT, 'Map transfer failed')
@@ -157,6 +168,7 @@ Page(BasePage({
 
   onDestroy() {
     if (this.pollTimer) clearInterval(this.pollTimer)
+    if (this.state.screenKeptOn) resetPageBrightTime()
     vibrator.stop()
   },
 }))

@@ -60,6 +60,12 @@ const server = http.createServer(async (request, response) => {
     const [, rawCode, resource] = match
     const code = rawCode.toUpperCase()
 
+    if (request.method === 'DELETE' && resource === 'state') {
+      store.end(code)
+      routes.cache.delete(code)
+      return json(response, 200, { ok: true })
+    }
+
     if (request.method === 'POST' && resource === 'state') {
       const incoming = store.put(code, await readJson(request))
       if (!incoming.destinationPlaceId) return json(response, 400, { error: 'destinationPlaceId is required' })
@@ -77,6 +83,7 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && resource === 'state') {
       const state = store.get(code)
       if (!state) return json(response, 404, { error: 'Session not active' })
+      if (state.active === false) return json(response, 200, { active: false })
       const mapRevision = Math.floor(state.revision / 30)
       return json(response, 200, {
         ...state,
@@ -87,7 +94,7 @@ const server = http.createServer(async (request, response) => {
 
     if (request.method === 'GET' && resource === 'map.png') {
       const state = store.get(code)
-      if (!state) return json(response, 404, { error: 'Session not active' })
+      if (!state || state.active === false) return json(response, 404, { error: 'Session not active' })
       const googleResponse = await fetch(staticMapUrl(state, process.env.GOOGLE_MAPS_STATIC_API_KEY))
       if (!googleResponse.ok) {
         const detail = await googleResponse.text()

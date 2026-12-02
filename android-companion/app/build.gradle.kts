@@ -14,8 +14,8 @@ android {
         applicationId = "com.amazfitnav.companion"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
         buildConfigField("String", "DEFAULT_RELAY_URL", "\"http://10.0.2.2:8787\"")
     }
 

@@ -2,9 +2,10 @@
   "configVersion": "v3",
   "app": {
     "appId": 1098711,
+    "_pikeCompatibled": 1,
     "appName": "Bip Max Nav",
     "appType": "app",
-    "version": { "code": 2, "name": "1.0.0" },
+    "version": { "code": 3, "name": "1.0.1" },
     "vender": "Amazfit Nav",
     "icon": "icon.png",
     "description": "Glanceable Google Routes navigation for Amazfit Bip Max"
@@ -21,7 +22,7 @@
         "setting": { "path": "setting/index" }
       },
       "platforms": [
-        { "name": "Amazfit Bip Max", "deviceSource": 11206915 }
+        { "name": "Amazfit Bip Max", "deviceSource": 11206915, "st": "s", "sr": "w432", "dw": 432 }
       ],
       "designWidth": 432
     },

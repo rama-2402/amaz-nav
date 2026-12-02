@@ -24,6 +24,11 @@ export class SessionStore {
     }
     return record.state
   }
+
+  end(code) {
+    const normalizedCode = normalizeCode(code)
+    this.sessions.set(normalizedCode, { state: { active: false }, updatedAt: this.now() })
+  }
 }
 
 export function normalizeCode(code) {
