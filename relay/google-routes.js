@@ -136,6 +136,7 @@ export function staticMapUrl(state, apiKey) {
     size: '432x340',
     scale: '1',
     maptype: 'roadmap',
+    format: 'png32',
     language: 'en',
     region: 'IN',
     path: `color:0x1769e0ff|weight:8|enc:${state.routePolyline}`,

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { alertLevelForDistance, distanceMeters, formatDistance, maneuverSymbol, nextStepIndex, normalizeRoute } from '../watch-app/shared/navigation.js'
+import { alertLevelForDistance, distanceMeters, formatDistance, maneuverSymbol, nextStepIndex, normalizeRoute, vibrationAlert } from '../watch-app/shared/navigation.js'
 
 test('distance and display formatting are suitable for glance navigation', () => {
   const meters = distanceMeters({ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 })
@@ -32,4 +32,15 @@ test('motorcycle and cycling vibration thresholds differ', () => {
   assert.equal(alertLevelForDistance('BICYCLE', 450), null)
   assert.equal(alertLevelForDistance('BICYCLE', 70), 'NEAR')
   assert.equal(alertLevelForDistance('BICYCLE', 15), 'NOW')
+})
+
+test('vibration stays quiet while stationary and does not repeat on reroutes', () => {
+  const nav = { mode: 'MOTORCYCLE', stepId: 1, distanceToTurnMeters: 180, speedKph: 0,
+    latitude: 12.9237, longitude: 80.1275 }
+  assert.equal(vibrationAlert(nav, null, 100_000), null)
+  const first = vibrationAlert({ ...nav, speedKph: 30 }, null, 100_000)
+  assert.equal(first.level, 'NEAR')
+  assert.equal(vibrationAlert({ ...nav, stepId: 2, speedKph: 30 }, first, 103_000), null)
+  assert.equal(vibrationAlert({ ...nav, stepId: 2, speedKph: 30 }, first, 170_000), null)
+  assert.equal(vibrationAlert({ ...nav, stepId: 2, speedKph: 30, latitude: 12.9242 }, first, 170_000).level, 'NEAR')
 })

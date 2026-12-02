@@ -9,7 +9,7 @@ import {
   VIBRATOR_SCENE_STRONG_REMINDER,
 } from '@zos/sensor'
 import { BasePage } from '@zeppos/zml/base-page'
-import { alertLevelForDistance, formatDistance, maneuverSymbol } from '../shared/navigation'
+import { vibrationAlert, formatDistance, maneuverSymbol } from '../shared/navigation'
 
 const SCREEN_WIDTH = 432
 const MAP_TOP = 82
@@ -25,7 +25,7 @@ Page(BasePage({
     connected: false,
     syncing: false,
     lastRevision: -1,
-    lastAlertKey: '',
+    lastAlert: null,
     mode: 'MOTORCYCLE',
   },
 
@@ -98,7 +98,7 @@ Page(BasePage({
           home()
           return
         }
-        this.setConnection(true, 'NAVIGATING')
+        this.setConnection(true, this.state.hasMap ? 'Map updated' : (payload.mapStatus || 'Waiting for map'))
         if (!this.state.screenKeptOn) {
           setPageBrightTime({ brightTime: 86_400_000 })
           this.state.screenKeptOn = true
@@ -125,17 +125,15 @@ Page(BasePage({
   },
 
   maybeVibrate(nav) {
-    const level = alertLevelForDistance(this.state.mode, nav.distanceToTurnMeters)
-    if (!level) return
-    const key = `${nav.stepId}:${level}`
-    if (key === this.state.lastAlertKey) return
-    this.state.lastAlertKey = key
+    const alert = vibrationAlert(nav, this.state.lastAlert, Date.now())
+    if (!alert) return
+    this.state.lastAlert = alert
     const modes = {
       EARLY: VIBRATOR_SCENE_SHORT_MIDDLE,
       NEAR: VIBRATOR_SCENE_NOTIFICATION,
       NOW: VIBRATOR_SCENE_STRONG_REMINDER,
     }
-    vibrator.start({ mode: modes[level] })
+    vibrator.start({ mode: modes[alert.level] })
   },
 
   acceptNextMap() {
@@ -150,9 +148,14 @@ Page(BasePage({
     file.on('change', (event) => {
       const data = event.data || event.date || {}
       if (data.readyState === 'transferred') {
-        this.map.setProperty(prop.SRC, file.filePath)
-        this.map.setProperty(prop.MORE, { alpha: 255 })
-        this.status.setProperty(prop.TEXT, 'Map updated')
+        try {
+          this.map.setProperty(prop.SRC, file.filePath)
+          this.map.setProperty(prop.MORE, { alpha: 255 })
+          this.state.hasMap = true
+          this.status.setProperty(prop.TEXT, 'Map updated')
+        } catch (_) {
+          this.status.setProperty(prop.TEXT, 'Map display failed')
+        }
       } else if (data.readyState === 'error') {
         this.status.setProperty(prop.TEXT, 'Map transfer failed')
       }

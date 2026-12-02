@@ -10,17 +10,24 @@ function getSettings() {
   }
 }
 
-function enqueueConvertedMap(path, revision) {
+function enqueueConvertedMap(path, revision, onStatus, onDone) {
   const outbox = transferFile.getOutbox()
   const file = outbox.enqueueFile(path, { type: 'navigation-map', revision })
   file.on('change', (event) => {
     const data = event.data || event.date || {}
-    console.log(`map transfer: ${data.readyState}`)
+    if (data.readyState === 'transferred') {
+      onStatus('Map sent to watch')
+      onDone(true)
+    } else if (data.readyState === 'error' || data.readyState === 'canceled') {
+      onStatus('Map Bluetooth transfer failed')
+      onDone(false)
+    }
   })
 }
 
-function downloadAndSendMap(url, revision, accessToken) {
-  const output = `data://download/nav-map-${revision}.png`
+function downloadAndSendMap(url, revision, accessToken, onStatus, onDone) {
+  const output = `data://download/nav-map-${revision}-${Date.now()}.png`
+  onStatus('Downloading map')
   const task = network.downloader.downloadFile({
     url,
     timeout: 20000,
@@ -29,21 +36,30 @@ function downloadAndSendMap(url, revision, accessToken) {
   })
   task.onSuccess = async (event) => {
     try {
+      if (event.statusCode !== 200) throw new Error(`Map HTTP ${event.statusCode}`)
+      onStatus('Converting map')
       const converted = await image.convert({
         filePath: event.filePath,
-        targetFilePath: `data://download/nav-map-${revision}.png_converted`,
       })
-      enqueueConvertedMap(converted.targetFilePath, revision)
+      onStatus('Sending map to watch')
+      enqueueConvertedMap(converted.targetFilePath, revision, onStatus, onDone)
     } catch (error) {
-      console.log(`map conversion failed: ${error}`)
+      onStatus(`Map conversion failed: ${String(error).slice(0, 32)}`)
+      onDone(false)
     }
   }
-  task.onFail = (event) => console.log(`map download failed: ${event.code} ${event.message}`)
+  task.onFail = (event) => {
+    onStatus(`Map download failed: ${event.code}`)
+    onDone(false)
+  }
 }
 
 AppSideService(BaseSideService({
   onInit() {
     this.lastMapRevision = -1
+    this.mapInFlight = false
+    this.mapStatus = 'Waiting for map'
+    this.mapRetryAfter = 0
   },
 
   async onRequest(req, res) {
@@ -56,6 +72,8 @@ AppSideService(BaseSideService({
     if (sessionKey !== this.sessionKey) {
       this.sessionKey = sessionKey
       this.lastMapRevision = -1
+      this.mapInFlight = false
+      this.mapStatus = 'Waiting for map'
     }
       try {
         const response = await fetch({
@@ -66,11 +84,27 @@ AppSideService(BaseSideService({
         const payload = typeof response.body === 'string' ? JSON.parse(response.body) : response.body
         if (response.status >= 400) throw new Error(payload?.error || `Relay error ${response.status}`)
         if (payload.active === false) return res(null, { ended: true })
-        if (payload.mapUrl && payload.mapRevision !== this.lastMapRevision) {
-          this.lastMapRevision = payload.mapRevision
-          downloadAndSendMap(payload.mapUrl, payload.mapRevision, config.accessToken)
+        if (this.mapInFlight && Date.now() - this.mapStartedAt > 45_000) this.mapInFlight = false
+        if (payload.mapUrl && payload.mapRevision !== this.lastMapRevision &&
+            !this.mapInFlight && Date.now() >= this.mapRetryAfter) {
+          this.mapInFlight = true
+          this.mapStartedAt = Date.now()
+          const revision = payload.mapRevision
+          try {
+            downloadAndSendMap(payload.mapUrl, revision, config.accessToken,
+              (status) => { this.mapStatus = status },
+              (success) => {
+                this.mapInFlight = false
+                if (success) this.lastMapRevision = revision
+                else this.mapRetryAfter = Date.now() + 10_000
+              })
+          } catch (error) {
+            this.mapInFlight = false
+            this.mapRetryAfter = Date.now() + 10_000
+            this.mapStatus = `Map request failed: ${String(error).slice(0, 30)}`
+          }
         }
-        return res(null, { state: payload })
+        return res(null, { state: payload, mapStatus: this.mapStatus })
       } catch (error) {
         return res(null, { error: error.message || String(error) })
       }

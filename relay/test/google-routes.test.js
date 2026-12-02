@@ -66,4 +66,5 @@ test('builds a key-protected static map request around the rider', () => {
   assert.equal(url.searchParams.get('center'), '12.9237,80.1275')
   assert.match(url.searchParams.get('path'), /enc:abc_123/)
   assert.equal(url.searchParams.get('key'), 'map-key')
+  assert.equal(url.searchParams.get('format'), 'png32')
 })

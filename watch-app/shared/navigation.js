@@ -64,3 +64,12 @@ export function alertLevelForDistance(mode, meters) {
   if (meters <= thresholds.EARLY) return 'EARLY'
   return null
 }
+
+export function vibrationAlert(nav, lastAlert, now) {
+  const level = alertLevelForDistance(nav.mode, nav.distanceToTurnMeters)
+  if (!level || !Number.isFinite(nav.speedKph) || nav.speedKph < 5) return null
+  const key = `${nav.stepId}:${level}`
+  if (lastAlert?.key === key || (lastAlert && now - lastAlert.at < 60_000)) return null
+  if (lastAlert?.position && distanceMeters(lastAlert.position, { lat: nav.latitude, lng: nav.longitude }) < 25) return null
+  return { key, level, at: now, position: { lat: nav.latitude, lng: nav.longitude } }
+}
