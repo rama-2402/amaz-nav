@@ -29,6 +29,7 @@ class NavigationSyncService : Service() {
     private var mode = "MOTORCYCLE"
     private var destinationPlaceId = ""
     private var destinationName = "Destination"
+    @Volatile private var lastRoute: NavigationState? = null
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -54,8 +55,10 @@ class NavigationSyncService : Service() {
         mode = intent.getStringExtra(EXTRA_MODE) ?: "MOTORCYCLE"
         destinationPlaceId = intent.getStringExtra(EXTRA_DESTINATION_PLACE_ID) ?: return START_NOT_STICKY
         destinationName = intent.getStringExtra(EXTRA_DESTINATION_NAME) ?: "Destination"
+        if (lastRoute?.destinationPlaceId != destinationPlaceId || lastRoute?.mode != mode) lastRoute = null
 
         startForeground(NOTIFICATION_ID, notification("Waiting for precise GPS…"))
+        NavigationUpdates.update(null, "Waiting for precise GPS…")
         if (running.compareAndSet(false, true)) requestLocations()
         return START_STICKY
     }
@@ -91,12 +94,27 @@ class NavigationSyncService : Service() {
             destinationPlaceId = destinationPlaceId,
             destinationName = destinationName,
         )
+        val local = lastRoute?.copy(
+            revision = state.revision,
+            latitude = state.latitude,
+            longitude = state.longitude,
+            headingDegrees = state.headingDegrees,
+            speedKph = state.speedKph,
+        ) ?: state
+        NavigationUpdates.update(local, "Updating live location…")
         publisher.execute {
             try {
-                relay?.publish(state)
-                updateNotification("Navigating to $destinationName • watch synced")
+                val enriched = relay?.publish(state)
+                if (running.get() && enriched != null) {
+                    lastRoute = enriched
+                    NavigationUpdates.update(enriched, "Live route")
+                    updateNotification("Navigating to $destinationName • route updated")
+                }
             } catch (_: Exception) {
-                updateNotification("Relay unavailable • retrying")
+                if (running.get()) {
+                    NavigationUpdates.update(local, "Route unavailable • retrying")
+                    updateNotification("Relay unavailable • retrying")
+                }
             } finally {
                 publishing.set(false)
             }
@@ -122,6 +140,7 @@ class NavigationSyncService : Service() {
             return
         }
         locationClient.removeLocationUpdates(locationCallback)
+        NavigationUpdates.update(null, "Navigation stopped")
         stopForeground(STOP_FOREGROUND_REMOVE)
         publisher.execute {
             try { relay?.end() } catch (_: Exception) { }

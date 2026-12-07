@@ -20,7 +20,7 @@ class RelayClient(
         try { connection.responseCode } finally { connection.disconnect() }
     }
 
-    fun publish(state: NavigationState) {
+    fun publish(state: NavigationState): NavigationState {
         val endpoint = URL(
             "${relayBaseUrl.trimEnd('/')}/v1/session/${pairingCode.uppercase()}/state"
         )
@@ -57,5 +57,42 @@ class RelayClient(
             throw IllegalStateException("Relay returned $status: ${message.orEmpty()}")
         }
         connection.disconnect()
+        return fetchNavigationState()
+    }
+
+    private fun fetchNavigationState(): NavigationState {
+        val endpoint = URL("${relayBaseUrl.trimEnd('/')}/v1/session/${pairingCode.uppercase()}/state")
+        val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 5_000
+            readTimeout = 10_000
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw IllegalStateException("Route status $status")
+            val data = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            if (!data.optBoolean("active", true)) throw IllegalStateException("Session ended")
+            return NavigationState(
+                revision = data.getLong("revision"),
+                stepId = data.getInt("stepId"),
+                mode = data.getString("mode"),
+                instruction = data.getString("instruction"),
+                maneuver = data.optString("maneuver", "STRAIGHT"),
+                distanceToTurnMeters = data.getDouble("distanceToTurnMeters"),
+                remainingDistanceMeters = data.getDouble("remainingDistanceMeters"),
+                remainingSeconds = data.getDouble("remainingSeconds"),
+                headingDegrees = data.getDouble("headingDegrees"),
+                speedKph = data.getDouble("speedKph"),
+                latitude = data.getDouble("latitude"),
+                longitude = data.getDouble("longitude"),
+                destinationPlaceId = data.getString("destinationPlaceId"),
+                destinationName = data.getString("destinationName"),
+                routePolyline = data.optString("routePolyline", ""),
+            )
+        } finally {
+            connection.disconnect()
+        }
     }
 }

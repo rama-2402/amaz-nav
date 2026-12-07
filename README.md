@@ -5,6 +5,7 @@ A personal Android + Zepp OS navigation app for the Amazfit Bip Max. The watch s
 ## What is implemented
 
 - Google Places Autocomplete destination search on Android
+- Live Google map, route line, moving location arrow, recenter control, and next direction on Android
 - Precise fused GPS updates from a foreground location service while the phone is locked
 - Separate Google Routes modes for motorcycles (`TWO_WHEELER`) and bicycles (`BICYCLE`)
 - Automatic route and watch map refresh every 30 seconds while live navigation is active
@@ -30,12 +31,13 @@ The consumer Google Maps Android app cannot run inside Zepp OS. This project dis
 Create a billing-enabled Google Cloud project, then enable:
 
 - Places API (New)
+- Maps SDK for Android
 - Routes API
 - Maps Static API
 
-Create three restricted API keys:
+Create restricted API keys:
 
-1. **Android Places key**: application restriction = Android apps; API restriction = Places API (New). Add package `com.amazfitnav.companion` and the SHA-1 of the certificate used to sign the app.
+1. **Android key**: application restriction = Android apps; API restrictions = Places API (New) and Maps SDK for Android. Add package `com.amazfitnav.companion` and the SHA-1 of the certificate used to sign the app. You can extend the existing Places key to allow Maps SDK for Android, or create a second Android-restricted key for the map.
 2. **Relay Routes key**: application restriction appropriate for your hosting environment; API restriction = Routes API only.
 3. **Relay Static Maps key**: application restriction appropriate for your hosting environment; API restriction = Maps Static API only.
 
@@ -66,13 +68,18 @@ Open `http://localhost:8787/health`. A ready relay reports all three configurati
 
 ## 3. Configure and install Android
 
-The debug app also has a **Google Places key** field, so you can paste your Android-restricted Places key on the phone. For a key embedded at build time instead, create `android-companion/secrets.properties`:
+The Google map key must be present when the Android APK is built. Open the ignored local file `android-companion/secrets.properties` and replace its placeholders with your Android-restricted key. If one key allows both Places API (New) and Maps SDK for Android, use it for both lines:
 
 ```properties
 PLACES_API_KEY=your-android-places-key
+MAPS_API_KEY=your-android-maps-key
 ```
 
+The existing Google Places key field in the phone app can still be used at runtime. The map key must be supplied in `secrets.properties` before building; a build with `DEFAULT_API_KEY` will show directions but no Google map tiles. For the current debug signing certificate, the package is `com.amazfitnav.companion` and SHA-1 is `5C:50:24:D0:8F:B1:35:C8:70:32:A2:DD:F5:A8:88:71:32:0A:C8:F8`. If you use a different signing certificate, add its SHA-1 to the key restriction instead.
+
 Open `android-companion/` in Android Studio, let Gradle sync, connect the Realme P3 Ultra by USB, and run the `app` configuration. Grant **precise location** and notification permission. The service is user-started while the activity is visible, so it can continue navigation after the screen is locked without requesting all-the-time background location.
+
+The phone map follows your GPS position while navigation runs. Dragging the map pauses follow mode; tap **Recenter** to resume. The phone reads the route and directions from the same relay session used by the watch, so no relay redeployment is needed for this update.
 
 On the Realme phone, also set **Settings → Apps → Bip Max Nav → Battery usage → Allow background activity / Unrestricted**. Realme's battery manager can otherwise stop the foreground navigation service.
 
