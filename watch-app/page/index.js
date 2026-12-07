@@ -1,5 +1,4 @@
 import { createWidget, widget, prop, align } from '@zos/ui'
-import TransferFile from '@zos/ble/TransferFile'
 import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
 import { home } from '@zos/router'
 import {
@@ -16,11 +15,7 @@ const MAP_TOP = 82
 const MAP_HEIGHT = 340
 const POLL_INTERVAL_MS = 3000
 
-const transferFile = new TransferFile()
-const inbox = transferFile.getInbox()
 const vibrator = new Vibrator()
-let activeMapPage = null
-let inboxSubscribed = false
 
 Page(BasePage({
   state: {
@@ -33,13 +28,7 @@ Page(BasePage({
   },
 
   onInit() {
-    activeMapPage = this
-    if (!inboxSubscribed) {
-      const receiveMap = () => activeMapPage?.acceptNextMap()
-      inbox.on('NEWFILE', receiveMap)
-      inbox.on('FILE', receiveMap)
-      inboxSubscribed = true
-    }
+    this.state.pageActive = true
   },
 
   build() {
@@ -157,21 +146,20 @@ Page(BasePage({
     vibrator.start({ mode: modes[alert.level] })
   },
 
-  acceptNextMap() {
-    const file = inbox.getNextFile()
+  onReceivedFile(file) {
     if (!file) return
     this.state.mapReceiveStatus = 'Receiving map…'
     this.state.mapReceiveStartedAt = Date.now()
     this.status.setProperty(prop.TEXT, this.state.mapReceiveStatus)
     file.on('progress', (event) => {
-      if (activeMapPage !== this) return
+      if (!this.state.pageActive) return
       const data = event.data || event.date || {}
       const percent = data.fileSize ? Math.round((data.loadedSize / data.fileSize) * 100) : 0
       this.state.mapReceiveStatus = `Receiving map ${percent}%`
       this.status.setProperty(prop.TEXT, this.state.mapReceiveStatus)
     })
     const finishMap = (readyState) => {
-      if (activeMapPage !== this) return
+      if (!this.state.pageActive) return
       if (readyState === 'transferred') {
         try {
           this.map.setProperty(prop.MORE, { src: file.filePath, alpha: 255 })
@@ -202,7 +190,7 @@ Page(BasePage({
   },
 
   onDestroy() {
-    if (activeMapPage === this) activeMapPage = null
+    this.state.pageActive = false
     if (this.pollTimer) clearInterval(this.pollTimer)
     if (this.state.screenKeptOn) resetPageBrightTime()
     vibrator.stop()

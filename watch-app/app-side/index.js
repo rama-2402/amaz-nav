@@ -10,9 +10,8 @@ function getSettings() {
   }
 }
 
-function enqueueConvertedMap(path, revision, onStatus, onDone) {
-  const outbox = transferFile.getOutbox()
-  const file = outbox.enqueueFile(path, { type: 'navigation-map', revision })
+function enqueueConvertedMap(path, revision, sendFile, onStatus, onDone) {
+  const file = sendFile(path, { type: 'navigation-map', revision })
   file.on('change', (event) => {
     const data = event.data || event.date || {}
     if (data.readyState === 'transferred') {
@@ -25,7 +24,7 @@ function enqueueConvertedMap(path, revision, onStatus, onDone) {
   })
 }
 
-function downloadAndSendMap(url, revision, accessToken, onStatus, onDone) {
+function downloadAndSendMap(url, revision, accessToken, sendFile, onStatus, onDone) {
   const output = `data://download/nav-map-${revision}-${Date.now()}.png`
   onStatus('Downloading map')
   const task = network.downloader.downloadFile({
@@ -42,7 +41,7 @@ function downloadAndSendMap(url, revision, accessToken, onStatus, onDone) {
         filePath: event.filePath,
       })
       onStatus('Sending map to watch')
-      enqueueConvertedMap(converted.targetFilePath, revision, onStatus, onDone)
+      enqueueConvertedMap(converted.targetFilePath, revision, sendFile, onStatus, onDone)
     } catch (error) {
       onStatus(`Map conversion failed: ${String(error).slice(0, 32)}`)
       onDone(false)
@@ -92,6 +91,7 @@ AppSideService(BaseSideService({
           const revision = payload.mapRevision
           try {
             downloadAndSendMap(payload.mapUrl, revision, config.accessToken,
+              (path, params) => this.sendFile(path, params),
               (status) => { this.mapStatus = status },
               (success) => {
                 this.mapInFlight = false
