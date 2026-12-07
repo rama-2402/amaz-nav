@@ -56,7 +56,6 @@ function downloadAndSendMap(url, revision, accessToken, onStatus, onDone) {
 
 AppSideService(BaseSideService({
   onInit() {
-    this.lastMapRevision = -1
     this.mapInFlight = false
     this.mapStatus = 'Waiting for map'
     this.mapRetryAfter = 0
@@ -71,9 +70,9 @@ AppSideService(BaseSideService({
     const sessionKey = `${config.relayUrl}:${config.sessionCode}`
     if (sessionKey !== this.sessionKey) {
       this.sessionKey = sessionKey
-      this.lastMapRevision = -1
       this.mapInFlight = false
       this.mapStatus = 'Waiting for map'
+      this.mapRetryAfter = 0
     }
       try {
         const response = await fetch({
@@ -85,7 +84,8 @@ AppSideService(BaseSideService({
         if (response.status >= 400) throw new Error(payload?.error || `Relay error ${response.status}`)
         if (payload.active === false) return res(null, { ended: true })
         if (this.mapInFlight && Date.now() - this.mapStartedAt > 45_000) this.mapInFlight = false
-        if (payload.mapUrl && payload.mapRevision !== this.lastMapRevision &&
+        const watchMapRevision = Number(req.params?.mapRevision ?? -1)
+        if (payload.mapUrl && payload.mapRevision !== watchMapRevision &&
             !this.mapInFlight && Date.now() >= this.mapRetryAfter) {
           this.mapInFlight = true
           this.mapStartedAt = Date.now()
@@ -95,8 +95,7 @@ AppSideService(BaseSideService({
               (status) => { this.mapStatus = status },
               (success) => {
                 this.mapInFlight = false
-                if (success) this.lastMapRevision = revision
-                else this.mapRetryAfter = Date.now() + 10_000
+                this.mapRetryAfter = Date.now() + (success ? 30_000 : 10_000)
               })
           } catch (error) {
             this.mapInFlight = false

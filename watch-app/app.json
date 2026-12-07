@@ -5,7 +5,7 @@
     "_pikeCompatibled": 1,
     "appName": "Bip Max Nav",
     "appType": "app",
-    "version": { "code": 5, "name": "1.0.3" },
+    "version": { "code": 6, "name": "1.0.4" },
     "vender": "Amazfit Nav",
     "icon": "icon.png",
     "description": "Glanceable Google Routes navigation for Amazfit Bip Max"

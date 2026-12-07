@@ -19,19 +19,27 @@ const POLL_INTERVAL_MS = 3000
 const transferFile = new TransferFile()
 const inbox = transferFile.getInbox()
 const vibrator = new Vibrator()
+let activeMapPage = null
+let inboxSubscribed = false
 
 Page(BasePage({
   state: {
     connected: false,
     syncing: false,
     lastRevision: -1,
+    mapRevision: -1,
     lastAlert: null,
     mode: 'MOTORCYCLE',
   },
 
   onInit() {
-    this.receiveMap = () => this.acceptNextMap()
-    inbox.on('NEWFILE', this.receiveMap)
+    activeMapPage = this
+    if (!inboxSubscribed) {
+      const receiveMap = () => activeMapPage?.acceptNextMap()
+      inbox.on('NEWFILE', receiveMap)
+      inbox.on('FILE', receiveMap)
+      inboxSubscribed = true
+    }
   },
 
   build() {
@@ -87,7 +95,10 @@ Page(BasePage({
   syncNow() {
     if (this.state.syncing) return
     this.state.syncing = true
-    this.request({ method: 'NAV_SYNC', params: { lastRevision: this.state.lastRevision } })
+    this.request({ method: 'NAV_SYNC', params: {
+      lastRevision: this.state.lastRevision,
+      mapRevision: this.state.mapRevision,
+    } })
       .then((payload) => {
         this.state.syncing = false
         if (!payload || payload.error) {
@@ -99,7 +110,16 @@ Page(BasePage({
           return
         }
         const mapStatus = payload.mapStatus || 'Waiting for map'
-        this.setConnection(true, this.state.hasMap && mapStatus === 'Map sent to watch' ? 'Map updated' : mapStatus)
+        if (this.state.mapReceiveStatus?.startsWith('Receiving map') &&
+            Date.now() - this.state.mapReceiveStartedAt > 45_000) {
+          this.state.mapReceiveStatus = 'Map receive timed out'
+        }
+        const receiveStatus = this.state.mapReceiveStatus
+        const watchError = receiveStatus === 'Map display failed' ||
+          receiveStatus === 'Map transfer failed' || receiveStatus === 'Map receive timed out'
+        const receiving = receiveStatus?.startsWith('Receiving map')
+        this.setConnection(true, watchError || receiving ? receiveStatus :
+          (this.state.hasMap && mapStatus === 'Map sent to watch' ? 'Map updated' : mapStatus))
         if (!this.state.screenKeptOn) {
           setPageBrightTime({ brightTime: 86_400_000 })
           this.state.screenKeptOn = true
@@ -140,26 +160,38 @@ Page(BasePage({
   acceptNextMap() {
     const file = inbox.getNextFile()
     if (!file) return
-    this.status.setProperty(prop.TEXT, 'Receiving map…')
+    this.state.mapReceiveStatus = 'Receiving map…'
+    this.state.mapReceiveStartedAt = Date.now()
+    this.status.setProperty(prop.TEXT, this.state.mapReceiveStatus)
     file.on('progress', (event) => {
+      if (activeMapPage !== this) return
       const data = event.data || event.date || {}
       const percent = data.fileSize ? Math.round((data.loadedSize / data.fileSize) * 100) : 0
-      this.status.setProperty(prop.TEXT, `Receiving map ${percent}%`)
+      this.state.mapReceiveStatus = `Receiving map ${percent}%`
+      this.status.setProperty(prop.TEXT, this.state.mapReceiveStatus)
     })
-    file.on('change', (event) => {
-      const data = event.data || event.date || {}
-      if (data.readyState === 'transferred') {
+    const finishMap = (readyState) => {
+      if (activeMapPage !== this) return
+      if (readyState === 'transferred') {
         try {
           this.map.setProperty(prop.MORE, { src: file.filePath, alpha: 255 })
           this.state.hasMap = true
-          this.status.setProperty(prop.TEXT, 'Map updated')
+          const revision = Number(file.params?.revision)
+          if (Number.isFinite(revision)) this.state.mapRevision = revision
+          this.state.mapReceiveStatus = 'Map updated'
         } catch (_) {
-          this.status.setProperty(prop.TEXT, 'Map display failed')
+          this.state.mapReceiveStatus = 'Map display failed'
         }
-      } else if (data.readyState === 'error') {
-        this.status.setProperty(prop.TEXT, 'Map transfer failed')
+      } else if (readyState === 'error' || readyState === 'canceled') {
+        this.state.mapReceiveStatus = 'Map transfer failed'
       }
+      this.status.setProperty(prop.TEXT, this.state.mapReceiveStatus)
+    }
+    file.on('change', (event) => {
+      const data = event.data || event.date || {}
+      finishMap(data.readyState)
     })
+    finishMap(file.readyState)
   },
 
   setConnection(connected, message) {
@@ -170,6 +202,7 @@ Page(BasePage({
   },
 
   onDestroy() {
+    if (activeMapPage === this) activeMapPage = null
     if (this.pollTimer) clearInterval(this.pollTimer)
     if (this.state.screenKeptOn) resetPageBrightTime()
     vibrator.stop()
