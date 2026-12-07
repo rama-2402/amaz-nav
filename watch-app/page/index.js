@@ -98,7 +98,8 @@ Page(BasePage({
           home()
           return
         }
-        this.setConnection(true, this.state.hasMap ? 'Map updated' : (payload.mapStatus || 'Waiting for map'))
+        const mapStatus = payload.mapStatus || 'Waiting for map'
+        this.setConnection(true, this.state.hasMap && mapStatus === 'Map sent to watch' ? 'Map updated' : mapStatus)
         if (!this.state.screenKeptOn) {
           setPageBrightTime({ brightTime: 86_400_000 })
           this.state.screenKeptOn = true
@@ -149,8 +150,7 @@ Page(BasePage({
       const data = event.data || event.date || {}
       if (data.readyState === 'transferred') {
         try {
-          this.map.setProperty(prop.SRC, file.filePath)
-          this.map.setProperty(prop.MORE, { alpha: 255 })
+          this.map.setProperty(prop.MORE, { src: file.filePath, alpha: 255 })
           this.state.hasMap = true
           this.status.setProperty(prop.TEXT, 'Map updated')
         } catch (_) {
